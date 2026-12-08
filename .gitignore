@@ -1,3 +1,9 @@
 node_modules/
-.env
 *.log
+# Config and credentials never enter the repo. The real .env lives in
+# ~/Services/spottedmcp/shared/.env (see README → Setup); a checkout .env is for manual runs.
+.env
+.env.*
+!.env.example
+token.json
+*.tmp

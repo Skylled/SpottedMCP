@@ -57,7 +57,15 @@ function expandHome(p: string): string {
   return p === "~" || p.startsWith("~/") ? join(homedir(), p.slice(1)) : p;
 }
 
+/** Names a Spotify client secret might be stored under. PKCE needs none, so none may be set. */
+export const SECRET_VARS = ["SPOTTED_CLIENT_SECRET", "SPOTIFY_CLIENT_SECRET"] as const;
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  const secretVar = SECRET_VARS.find((v) => env[v] !== undefined);
+  if (secretVar) {
+    // Never echo the value. The point is that it shouldn't exist on this host at all.
+    throw new Error(`${secretVar} is set. SpottedMCP uses PKCE and never needs the client secret: delete that line from .env (and the environment)`);
+  }
   const port = intFrom(env.SPOTTED_PORT, 8328, "SPOTTED_PORT");
   const writePrefix = env.SPOTTED_PREFIX ?? "DJ ";
   if (writePrefix.trim() === "") throw new Error("SPOTTED_PREFIX must not be empty: it is the playlist write guard");

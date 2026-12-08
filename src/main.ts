@@ -1,3 +1,4 @@
+import { statSync } from "node:fs";
 import { runAuthFlow, TokenManager, TokenStore } from "./auth.ts";
 import { loadConfig } from "./config.ts";
 import { DjService } from "./dj.ts";
@@ -6,6 +7,14 @@ import { buildHttpServer } from "./server.ts";
 import { SpotifyClient } from "./spotify.ts";
 
 const cfg = loadConfig();
+
+try {
+  // statSync follows Ground Control's shared/ symlink to the real file.
+  const mode = statSync(".env").mode & 0o777;
+  if (mode & 0o077) console.warn(`.env is mode ${mode.toString(8)}; it should be 600: chmod 600 the file it points to`);
+} catch {
+  /* no .env: config comes from the environment */
+}
 
 if (process.argv[2] === "auth") {
   try {

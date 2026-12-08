@@ -29,6 +29,11 @@ describe("config", () => {
     assert.deepEqual(c.allowedHosts, ["127.0.0.1:8328", "localhost:8328"]);
     assert.equal(loadConfig({ SPOTTED_PORT: "9001" }).port, 9001);
   });
+  it("refuses to start while a client secret is configured, without echoing it", () => {
+    for (const v of ["SPOTTED_CLIENT_SECRET", "SPOTIFY_CLIENT_SECRET"]) {
+      assert.throws(() => loadConfig({ SPOTTED_CLIENT_ID: "cid", [v]: "s3cr3t-value" }), (e: Error) => e.message.includes(v) && !e.message.includes("s3cr3t"));
+    }
+  });
   it("refuses a localhost redirect URI and an empty write prefix", () => {
     assert.throws(() => loadConfig({ SPOTTED_REDIRECT_URI: "http://localhost:8888/callback" }));
     assert.throws(() => loadConfig({ SPOTTED_PREFIX: " " }));
