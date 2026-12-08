@@ -164,7 +164,7 @@ export class TokenManager {
  * `state`, exchanges the code with the PKCE verifier and writes token.json.
  */
 export async function runAuthFlow(cfg: Config, log: (line: string) => void = console.log, timeoutMs = 5 * 60_000): Promise<StoredToken> {
-  if (!cfg.clientId) throw new SpotError("not_configured", "Set SPOTTED_CLIENT_ID (in .env) to the Spotify app's client ID first");
+  if (!cfg.clientId) throw new SpotError("not_configured", "Set SPOTTED_CLIENT_ID to the Spotify app's client ID first (in the environment, or in .env for a manual run)");
   const { verifier, challenge } = pkcePair();
   const state = randomBytes(16).toString("base64url");
   const redirect = new URL(cfg.redirectUri);

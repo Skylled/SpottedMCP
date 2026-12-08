@@ -1,7 +1,7 @@
 node_modules/
 *.log
-# Config and credentials never enter the repo. The real .env lives in
-# ~/Services/spottedmcp/shared/.env (see README → Setup); a checkout .env is for manual runs.
+# Config and credentials never enter the repo. On the host the client ID comes from
+# Ground Control's registry (see README → Setup); a checkout .env is for manual runs.
 .env
 .env.*
 !.env.example

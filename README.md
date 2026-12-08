@@ -75,7 +75,7 @@ Node 22.18+ (uses Node's built-in TypeScript type stripping, so there is no buil
 ```bash
 npm ci
 npm run auth         # one time, on the host: see Setup
-npm start            # node --env-file-if-exists=.env src/main.ts → http://127.0.0.1:8328/mcp
+npm start            # node src/main.ts → http://127.0.0.1:8328/mcp
 npm test             # tests run against an in-process fake Spotify; the real API is never called
 npm run typecheck
 ```
@@ -85,11 +85,16 @@ npm run typecheck
   so an outage or a missing token can't make it flap.
 - Binds `127.0.0.1` only. Requests to `/mcp` whose `Host` header is not in the allowlist get a 403.
 
-### Configuration (`.env` in the working directory)
+### Configuration (environment variables)
+
+Every setting is an environment variable. On the host, the launchd job's environment supplies
+them (Ground Control's registry `env:`). For a manual run you can also put them in a `.env` in the
+working directory: the server loads it if it exists, and a variable already in the environment wins.
+With no `.env` the server says nothing about it.
 
 | Var | Default | |
 |---|---|---|
-| `SPOTTED_CLIENT_ID` | *(required)* | The Spotify app's client ID. On the host: `~/Services/spottedmcp/shared/.env`. There is no secret setting (see Setup). |
+| `SPOTTED_CLIENT_ID` | *(required)* | The Spotify app's client ID. On the host: the registry's `env:` for the service. There is no secret setting (see Setup). |
 | `SPOTTED_TOKEN_DIR` | `~/.config/spottedmcp` | Holds `token.json` (0600). Kept outside the release dir, so deploys don't lose it. |
 | `SPOTTED_PORT` | `8328` | |
 | `SPOTTED_PREFIX` | `DJ ` | Writable-name prefix. Must not be empty. |
@@ -109,19 +114,19 @@ npm run typecheck
   this repo. If it was saved or shown anywhere, use **Rotate client secret** in the Spotify dashboard;
   that doesn't affect PKCE. As a backstop, the server refuses to start while `SPOTTED_CLIENT_SECRET`
   or `SPOTIFY_CLIENT_SECRET` is set, without printing the value.
-- **Client ID:** env var **`SPOTTED_CLIENT_ID`**, in **`~/Services/spottedmcp/shared/.env`** on the
-  host. It identifies the app and isn't a secret, but it is kept out of git and out of chat anyway.
-  - **Who loads it.** Ground Control symlinks `shared/.env` into each release
-    (`apps.spottedmcp.shared: [".env"]`). The service reads it itself through its
-    `cmd`, `node --env-file-if-exists=.env`, from `~/Services/spottedmcp/current`.
-    `env_file: .env` in the service entry only declares the file, so `groundctl doctor` warns if it
-    goes missing. Ground Control never copies it into a plist. Don't put the ID in the registry's
-    `env:` either: keep one place for it.
-  - **Permissions.** Make the dir `700` and the file `600`, owned by the user the service runs as.
-    The symlink keeps the real file's mode. At startup the server warns if `.env` is readable by
-    anyone else.
+- **Client ID:** env var **`SPOTTED_CLIENT_ID`**. It identifies the app and isn't a secret: under
+  PKCE it appears in every authorize URL the browser opens. It is still kept out of this repo.
+  - **On the host: Ground Control's registry.** The service entry's `env:` block sets
+    `SPOTTED_CLIENT_ID`, and Ground Control writes it into the generated launchd job like any other
+    non-secret variable (see [Ground Control](#ground-control) below). There is no `.env` on the
+    host and no `shared/` entry for one. The server starts cleanly without it.
+  - **`npm run auth` on the host** doesn't run under launchd, so give it the ID on the command line
+    (step 3 below): `SPOTTED_CLIENT_ID=<client id> npm run auth`.
+  - **Manual runs: `.env` is optional.** In a checkout you can put `SPOTTED_CLIENT_ID=…` in a `.env`
+    in the working directory instead (`.env.example` shows the format). The server loads it if it
+    exists. A variable already set in the environment wins over the file. If the file is readable
+    by anyone but its owner, the server warns at startup; with no file it says nothing. Make it `600`.
   - **Git.** `.gitignore` ignores `.env`, `.env.*` (except `.env.example`), `token.json` and `*.tmp`.
-    For a manual run, a checkout `.env` is ignored too, but the host copy above is the real one.
 - **Refresh token:** written by `npm run auth` to `~/.config/spottedmcp/token.json` (`600`, dir
   `700`), outside both the repo and the releases. Set `SPOTTED_TOKEN_DIR` to move it.
 - **Redirect URIs.** This server only uses `http://127.0.0.1:8888/callback`. Config refuses any
@@ -133,21 +138,21 @@ npm run typecheck
 1. In the Spotify dashboard (done): a Web API app on the **Premium** account the DJ will control,
    with redirect URI `http://127.0.0.1:8888/callback`. Under User Management, that account must be on
    the allowlist (5 users max in Development Mode).
-2. On the host, create the file empty and private, then type the ID into it in an editor. Don't
-   paste it into a terminal command, a chat or a ticket:
+2. Put the client ID in Ground Control's registry: the `spottedmcp` service entry's
+   `env: {SPOTTED_CLIENT_ID: "<client id>"}` (see [Ground Control](#ground-control)). Nothing else on
+   the host holds it: no `.env`, no `shared/` directory.
+3. Stage the app. Then, as the service's user, run the login from the release with the ID prefixed
+   on the command line (the terminal login itself is unchanged):
 
    ```bash
-   mkdir -p -m 700 ~/Services/spottedmcp/shared
-   install -m 600 /dev/null ~/Services/spottedmcp/shared/.env
-   open -e ~/Services/spottedmcp/shared/.env     # add one line: SPOTTED_CLIENT_ID=<client id>
+   cd ~/Services/spottedmcp/current
+   SPOTTED_CLIENT_ID=<client id> npm run auth
    ```
 
-   `.env.example` in the repo shows the format.
-3. Add the Ground Control entries below and stage the app. Then, as the service's user, run
-   `cd ~/Services/spottedmcp/current && npm run auth`. Open the URL it prints in a browser on the
-   Mac and approve. The browser lands on `127.0.0.1:8888/callback`, and the command saves
-   `token.json` and prints the scopes it was granted. The command waits up to 5 minutes. It only
-   accepts a callback carrying its own `state`. Port 8888 has to be free while it runs.
+   Open the URL it prints in a browser on the Mac and approve. The browser lands on
+   `127.0.0.1:8888/callback`, and the command saves `token.json` and prints the scopes it was
+   granted. The command waits up to 5 minutes. It only accepts a callback carrying its own `state`.
+   Port 8888 has to be free while it runs. The prefix sets the variable for that one command only.
 4. Start the service (`groundctl start spottedmcp`). Refresh tokens last **6 months from that
    approval**, and refreshing doesn't extend them. After 6 months, tools fail with `reauth_required`:
    run step 3's `npm run auth` again.
@@ -160,7 +165,8 @@ Scopes requested (the minimum for these tools): `user-read-playback-state`,
 ## Ground Control
 
 This repo follows `~/Repos/ground-control/INTEGRATION.md`: it ships no plist or install script, logs
-to stdout/stderr only, runs in the foreground, binds loopback, and reads its own `.env`. It has not
+to stdout/stderr only, runs in the foreground, binds loopback, and takes its config from the
+environment (a `.env` is optional, for manual runs). It has not
 been added to the registry yet. Proposed entries for `~/Repos/ground-control/services.yaml`:
 
 ```yaml
@@ -169,25 +175,24 @@ been added to the registry yet. Proposed entries for `~/Repos/ground-control/ser
     repo: Skylled/SpottedMCP
     build: [["npm", "ci", "--omit=dev"]]
     check: ["test", "-f", "src/main.ts"]
-    # .env holds SPOTTED_CLIENT_ID only (never the client secret). Create
-    # ~/Services/spottedmcp/shared/.env (600) before the first stage: a shared
-    # entry that exists nowhere fails the stage.
-    shared: [".env"]
 
 # under services:
   spottedmcp:
     tier: critical
     dir: ~/Services/spottedmcp/current
-    cmd: ["node", "--env-file-if-exists=.env", "src/main.ts"]
+    cmd: ["node", "src/main.ts"]
     port: 8328
     health: /health
-    env_file: .env
+    # The Spotify app's client ID: not a secret under PKCE (it's in every
+    # authorize URL). Never add the client secret here or anywhere else.
+    env: {SPOTTED_CLIENT_ID: "<client id>"}
     repo: Skylled/SpottedMCP
     description: "Spotify Web API / Connect MCP for the AI DJ (127.0.0.1:8328/mcp)"
 ```
 
 The token lives in `~/.config/spottedmcp/token.json` (or `SPOTTED_TOKEN_DIR`), not in the release dir.
-Run `npm run auth` from any checkout with the same `.env`, as the user the service runs as.
+Run `npm run auth` as the user the service runs as, from any checkout, with the ID in its
+environment: `SPOTTED_CLIENT_ID=<client id> npm run auth` (or a `.env` in that checkout).
 
 ## Spotify API notes and open questions
 

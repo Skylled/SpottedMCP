@@ -1,7 +1,9 @@
-// Runtime configuration, read from the environment. `npm start` / the
-// Ground Control cmd loads the repo's own .env (if present) with
-// `node --env-file-if-exists=.env`, so every knob below can live there.
+// Runtime configuration, read from the environment. On the host, Ground
+// Control's registry sets SPOTTED_CLIENT_ID (`env:`) in the launchd job and
+// there is no .env at all. For manual runs, main.ts also loads a .env from the
+// working directory if one exists (loadDotEnv); the environment wins over it.
 
+import { existsSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -87,4 +89,33 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     maxRetryAfterS: intFrom(env.SPOTTED_MAX_RETRY_AFTER_S, 30, "SPOTTED_MAX_RETRY_AFTER_S"),
     requestTimeoutMs: intFrom(env.SPOTTED_REQUEST_TIMEOUT_MS, 15_000, "SPOTTED_REQUEST_TIMEOUT_MS"),
   };
+}
+
+/**
+ * Loads `path` into process.env if it exists; variables already in the
+ * environment win. Returns whether a file was loaded. A missing file is
+ * silent (unlike `node --env-file-if-exists`, which prints a notice on
+ * stderr on current Node), because no .env is the host's normal case.
+ */
+export function loadDotEnv(path = ".env"): boolean {
+  if (!existsSync(path)) return false;
+  process.loadEnvFile(path);
+  return true;
+}
+
+/**
+ * The startup warning for a .env readable by group or others, or undefined.
+ * No file (the host's normal case: config comes from the environment) is
+ * silent, as is any file that can't be statted. statSync follows a symlink
+ * to the real file.
+ */
+export function envFileWarning(path = ".env"): string | undefined {
+  let mode: number;
+  try {
+    mode = statSync(path).mode & 0o777;
+  } catch {
+    return undefined;
+  }
+  if (mode & 0o077) return `${path} is mode ${mode.toString(8)}; it should be 600: chmod 600 the file it points to`;
+  return undefined;
 }

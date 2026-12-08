@@ -1,20 +1,17 @@
-import { statSync } from "node:fs";
 import { runAuthFlow, TokenManager, TokenStore } from "./auth.ts";
-import { loadConfig } from "./config.ts";
+import { envFileWarning, loadConfig, loadDotEnv } from "./config.ts";
 import { DjService } from "./dj.ts";
 import { SpotError } from "./errors.ts";
 import { buildHttpServer } from "./server.ts";
 import { SpotifyClient } from "./spotify.ts";
 
+// On the host there is no .env: SPOTTED_CLIENT_ID comes from the launchd job's
+// environment (Ground Control's registry). A .env in the working directory is
+// for manual runs. Both steps are silent when the file is missing.
+loadDotEnv();
+const envWarning = envFileWarning();
+if (envWarning) console.warn(envWarning);
 const cfg = loadConfig();
-
-try {
-  // statSync follows Ground Control's shared/ symlink to the real file.
-  const mode = statSync(".env").mode & 0o777;
-  if (mode & 0o077) console.warn(`.env is mode ${mode.toString(8)}; it should be 600: chmod 600 the file it points to`);
-} catch {
-  /* no .env: config comes from the environment */
-}
 
 if (process.argv[2] === "auth") {
   try {

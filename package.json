@@ -8,8 +8,8 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "start": "node --env-file-if-exists=.env src/main.ts",
-    "auth": "node --env-file-if-exists=.env src/main.ts auth",
+    "start": "node src/main.ts",
+    "auth": "node src/main.ts auth",
     "test": "node --test 'test/**/*.test.ts'",
     "typecheck": "tsc --noEmit"
   },
