@@ -1,0 +1,25 @@
+{
+  "name": "spottedmcp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "MCP server that lets an AI DJ control Spotify through the Web API and Spotify Connect",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "start": "node src/main.ts",
+    "auth": "node src/main.ts auth",
+    "test": "node --test 'test/**/*.test.ts'",
+    "typecheck": "tsc --noEmit"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.0",
+    "typescript": "^7.0.2"
+  }
+}
